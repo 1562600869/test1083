@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>台球俱乐部管理系统</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;background:#f0f2f5;color:#333}
+.header{background:linear-gradient(135deg,#1a1a2e,#16213e);color:#fff;padding:16px 24px;display:flex;align-items:center;justify-content:space-between}
+.header h1{font-size:20px;font-weight:600}
+.header .stats-bar{display:flex;gap:20px;font-size:13px}
+.header .stats-bar span{opacity:.85}
+.container{max-width:1200px;margin:0 auto;padding:20px}
+.tabs{display:flex;gap:4px;margin-bottom:20px;background:#fff;border-radius:10px;padding:4px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.tab{flex:1;padding:10px;text-align:center;cursor:pointer;border-radius:8px;font-size:14px;font-weight:500;color:#666;transition:all .2s}
+.tab:hover{background:#f5f5f5}
+.tab.active{background:#1a1a2e;color:#fff}
+.panel{display:none}
+.panel.active{display:block}
+.card{background:#fff;border-radius:10px;padding:20px;margin-bottom:16px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.card-title{font-size:16px;font-weight:600;margin-bottom:16px;padding-bottom:10px;border-bottom:1px solid #f0f0f0;display:flex;align-items:center;justify-content:space-between}
+.btn{display:inline-flex;align-items:center;gap:4px;padding:7px 16px;border:none;border-radius:6px;font-size:13px;cursor:pointer;transition:all .2s;font-weight:500}
+.btn-primary{background:#1a1a2e;color:#fff}.btn-primary:hover{background:#2a2a4e}
+.btn-success{background:#52c41a;color:#fff}.btn-success:hover{background:#3fa50e}
+.btn-danger{background:#ff4d4f;color:#fff}.btn-danger:hover{background:#d4373a}
+.btn-warning{background:#faad14;color:#fff}.btn-warning:hover{background:#d89b0d}
+.btn-sm{padding:5px 10px;font-size:12px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;padding:10px 8px;background:#fafafa;border-bottom:2px solid #f0f0f0;font-weight:600;color:#666;font-size:12px}
+td{padding:10px 8px;border-bottom:1px solid #f5f5f5}
+tr:hover td{background:#fafafa}
+.status-tag{display:inline-block;padding:2px 8px;border-radius:4px;font-size:12px;font-weight:500}
+.status-idle{background:#f6ffed;color:#52c41a;border:1px solid #b7eb8f}
+.status-busy{background:#fff7e6;color:#fa8c16;border:1px solid #ffd591}
+.status-repair{background:#fff1f0;color:#ff4d4f;border:1px solid #ffa39e}
+.modal-overlay{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.45);z-index:1000;align-items:center;justify-content:center}
+.modal-overlay.show{display:flex}
+.modal{background:#fff;border-radius:12px;padding:24px;width:420px;max-width:90vw;box-shadow:0 8px 30px rgba(0,0,0,.15)}
+.modal h3{margin-bottom:18px;font-size:16px}
+.form-group{margin-bottom:14px}
+.form-group label{display:block;font-size:13px;font-weight:500;margin-bottom:4px;color:#555}
+.form-group input,.form-group select{width:100%;padding:8px 10px;border:1px solid #d9d9d9;border-radius:6px;font-size:14px;outline:none;transition:border .2s}
+.form-group input:focus,.form-group select:focus{border-color:#1a1a2e}
+.form-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
+.toast{position:fixed;top:20px;right:20px;padding:12px 20px;border-radius:8px;color:#fff;font-size:13px;z-index:2000;animation:slideIn .3s;box-shadow:0 4px 12px rgba(0,0,0,.15)}
+.toast-success{background:#52c41a}
+.toast-error{background:#ff4d4f}
+@keyframes slideIn{from{transform:translateX(100%);opacity:0}to{transform:translateX(0);opacity:1}}
+.empty{text-align:center;padding:40px;color:#999;font-size:14px}
+.money{font-variant-numeric:tabular-nums}
+.highlight{color:#1a1a2e;font-weight:700;font-size:18px}
+.refresh-btn{font-size:12px;padding:4px 10px}
+</style>
+</head>
+<body>
+<div class="header">
+<h1>🎱 台球俱乐部管理系统</h1>
+<div class="stats-bar">
+<span id="header-revenue">本月营业额: --</span>
+<span id="header-tables">空闲桌台: --</span>
+</div>
+</div>
+<div class="container">
+<div class="tabs">
+<div class="tab active" data-tab="tables">球桌管理</div>
+<div class="tab" data-tab="members">会员管理</div>
+<div class="tab" data-tab="sessions">开台/结台</div>
+<div class="tab" data-tab="stats">数据统计</div>
+</div>
+
+<div class="panel active" id="panel-tables">
+<div class="card">
+<div class="card-title">球桌列表 <button class="btn btn-primary btn-sm" onclick="showAddTable()">+ 添加球桌</button></div>
+<table><thead><tr><th>桌号</th><th>类型</th><th>每小时费用</th><th>状态</th><th>操作</th></tr></thead><tbody id="tables-body"></tbody></table>
+<div class="empty" id="tables-empty" style="display:none">暂无球桌，点击上方按钮添加</div>
+</div>
+</div>
+
+<div class="panel" id="panel-members">
+<div class="card">
+<div class="card-title">会员列表 <button class="btn btn-primary btn-sm" onclick="showAddMember()">+ 添加会员</button></div>
+<table><thead><tr><th>ID</th><th>昵称</th><th>手机号</th><th>账户余额</th><th>操作</th></tr></thead><tbody id="members-body"></tbody></table>
+<div class="empty" id="members-empty" style="display:none">暂无会员，点击上方按钮添加</div>
+</div>
+</div>
+
+<div class="panel" id="panel-sessions">
+<div class="card">
+<div class="card-title">当前使用中 <button class="btn btn-primary btn-sm" onclick="showStartSession()">开 台</button></div>
+<table><thead><tr><th>桌号</th><th>会员</th><th>开台时间</th><th>已用时长</th><th>操作</th></tr></thead><tbody id="active-body"></tbody></table>
+<div class="empty" id="active-empty" style="display:none">当前没有使用中的桌台</div>
+</div>
+</div>
+
+<div class="panel" id="panel-stats">
+<div class="card">
+<div class="card-title">今日各桌台使用时长</div>
+<table><thead><tr><th>桌号</th><th>使用时长(分钟)</th><th>使用时长</th></tr></thead><tbody id="usage-body"></tbody></table>
+<div class="empty" id="usage-empty" style="display:none">今日暂无使用记录</div>
+</div>
+<div class="card">
+<div class="card-title">本月营业额</div>
+<div style="text-align:center;padding:30px">
+<div class="highlight money" id="monthly-revenue">¥0.00</div>
+<div style="color:#999;font-size:13px;margin-top:6px" id="monthly-month"></div>
+</div>
+</div>
+</div>
+</div>
+
+<div class="modal-overlay" id="modal-overlay">
+<div class="modal" id="modal-content"></div>
+</div>
+
+<script>
+function fmtCents(c){return '¥'+(c/100).toFixed(2)}
+function fmtMin(m){var h=Math.floor(m/60),min=Math.round(m%60);return h>0?h+'小时'+min+'分钟':min+'分钟'}
+function ago(ms){var m=Math.floor((Date.now()-ms)/60000);return fmtMin(m)}
+
+function toast(msg,type){
+  var t=document.createElement('div');t.className='toast toast-'+(type||'success');t.textContent=msg;document.body.appendChild(t);
+  setTimeout(function(){t.remove()},2500);
+}
+
+function api(method,path,body){
+  var opts={method:method,headers:{'Content-Type':'application/json'}};
+  if(body)opts.body=JSON.stringify(body);
+  return fetch('/api'+path,opts).then(function(r){return r.json()}).then(function(r){
+    if(r.code!==0)throw new Error(r.msg);return r.data;
+  });
+}
+
+var refreshTimers=[];
+function refreshAll(){loadTables();loadMembers();loadActive();loadStats()}
+
+document.querySelectorAll('.tab').forEach(function(t){
+  t.addEventListener('click',function(){
+    document.querySelectorAll('.tab').forEach(function(x){x.classList.remove('active')});
+    document.querySelectorAll('.panel').forEach(function(x){x.classList.remove('active')});
+    t.classList.add('active');
+    document.getElementById('panel-'+t.dataset.tab).classList.add('active');
+  });
+});
+
+function loadTables(){
+  api('GET','/tables').then(function(ts){
+    var body=document.getElementById('tables-body');
+    var empty=document.getElementById('tables-empty');
+    if(!ts||!ts.length){body.innerHTML='';empty.style.display='';return}
+    empty.style.display='none';
+    body.innerHTML=ts.map(function(t){
+      var sc=t.status==='空闲'?'status-idle':t.status==='使用中'?'status-busy':'status-repair';
+      return '<tr><td>'+t.number+'</td><td>'+t.type+'</td><td class="money">'+fmtCents(t.hourly_rate)+'</td><td><span class="status-tag '+sc+'">'+t.status+'</span></td><td>'+(t.status==='空闲'?'<button class="btn btn-warning btn-sm" onclick="showEditTable('+t.id+')">编辑</button> <button class="btn btn-danger btn-sm" onclick="delTable('+t.id+')">删除</button>':t.status==='维修'?'<button class="btn btn-success btn-sm" onclick="setTableStatus('+t.id+',\'空闲\')">恢复空闲</button>':'')+'</td></tr>';
+    }).join('');
+    var idle=ts.filter(function(t){return t.status==='空闲'}).length;
+    document.getElementById('header-tables').textContent='空闲桌台: '+idle+'/'+ts.length;
+  }).catch(function(){});
+}
+
+function loadMembers(){
+  api('GET','/members').then(function(ms){
+    var body=document.getElementById('members-body');
+    var empty=document.getElementById('members-empty');
+    if(!ms||!ms.length){body.innerHTML='';empty.style.display='';return}
+    empty.style.display='none';
+    body.innerHTML=ms.map(function(m){
+      return '<tr><td>'+m.id+'</td><td>'+m.nick+'</td><td>'+m.phone+'</td><td class="money">'+fmtCents(m.balance)+'</td><td><button class="btn btn-success btn-sm" onclick="showRecharge('+m.id+',\''+m.nick+'\')">充值</button> <button class="btn btn-danger btn-sm" onclick="delMember('+m.id+')">删除</button></td></tr>';
+    }).join('');
+  }).catch(function(){});
+}
+
+function loadActive(){
+  api('GET','/sessions/active').then(function(ss){
+    var body=document.getElementById('active-body');
+    var empty=document.getElementById('active-empty');
+    if(!ss||!ss.length){body.innerHTML='';empty.style.display='';return}
+    empty.style.display='none';
+    body.innerHTML=ss.map(function(s){
+      return '<tr><td>'+s.table_name+'</td><td>'+s.member_nick+'</td><td>'+s.start_time+'</td><td>'+ago(s.start_time_ms)+'</td><td><button class="btn btn-danger btn-sm" onclick="endSession('+s.id+')">结 台</button></td></tr>';
+    }).join('');
+  }).catch(function(){});
+}
+
+function loadStats(){
+  api('GET','/stats/today-usage').then(function(us){
+    var body=document.getElementById('usage-body');
+    var empty=document.getElementById('usage-empty');
+    if(!us||!us.length){body.innerHTML='';empty.style.display='';return}
+    empty.style.display='none';
+    body.innerHTML=us.map(function(u){
+      return '<tr><td>'+u.table_name+'</td><td>'+Math.round(u.minutes)+'</td><td>'+fmtMin(u.minutes)+'</td></tr>';
+    }).join('');
+  }).catch(function(){});
+  api('GET','/stats/monthly-revenue').then(function(r){
+    document.getElementById('monthly-revenue').textContent=fmtCents(r.revenue);
+    document.getElementById('header-revenue').textContent='本月营业额: '+fmtCents(r.revenue);
+    var now=new Date();document.getElementById('monthly-month').textContent=now.getFullYear()+'年'+(now.getMonth()+1)+'月';
+  }).catch(function(){});
+}
+
+function showModal(html){document.getElementById('modal-content').innerHTML=html;document.getElementById('modal-overlay').classList.add('show')}
+function hideModal(){document.getElementById('modal-overlay').classList.remove('show')}
+document.getElementById('modal-overlay').addEventListener('click',function(e){if(e.target===this)hideModal()});
+
+function showAddTable(){
+  showModal('<h3>添加球桌</h3><div class="form-group"><label>桌号</label><input id="f-tn" placeholder="如: 1号"></div><div class="form-group"><label>类型</label><select id="f-tt"><option>中式</option><option>斯诺克</option><option>美式</option></select></div><div class="form-group"><label>每小时费用(分)</label><input id="f-tr" type="number" min="1" placeholder="如: 3000 即30元"></div><div class="form-actions"><button class="btn" onclick="hideModal()">取消</button><button class="btn btn-primary" onclick="addTable()">添加</button></div>');
+}
+
+function addTable(){
+  var n=document.getElementById('f-tn').value.trim(),t=document.getElementById('f-tt').value,r=parseInt(document.getElementById('f-tr').value);
+  if(!n||!r){toast('请填写完整信息','error');return}
+  api('POST','/tables',{number:n,type:t,hourly_rate:r}).then(function(){hideModal();toast('添加成功');loadTables()}).catch(function(e){toast(e.message,'error')});
+}
+
+function showEditTable(id){
+  api('GET','/tables').then(function(ts){
+    var t=ts.find(function(x){return x.id===id});if(!t)return;
+    showModal('<h3>编辑球桌</h3><div class="form-group"><label>桌号</label><input id="f-tn" value="'+t.number+'"></div><div class="form-group"><label>类型</label><select id="f-tt"><option'+(t.type==='中式'?' selected':'')+'>中式</option><option'+(t.type==='斯诺克'?' selected':'')+'>斯诺克</option><option'+(t.type==='美式'?' selected':'')+'>美式</option></select></div><div class="form-group"><label>每小时费用(分)</label><input id="f-tr" type="number" value="'+t.hourly_rate+'"></div><div class="form-group"><label>状态</label><select id="f-ts"><option'+(t.status==='空闲'?' selected':'')+'>空闲</option><option'+(t.status==='维修'?' selected':'')+'>维修</option></select></div><div class="form-actions"><button class="btn" onclick="hideModal()">取消</button><button class="btn btn-primary" onclick="editTable('+id+')">保存</button></div>');
+  });
+}
+
+function editTable(id){
+  var n=document.getElementById('f-tn').value.trim(),t=document.getElementById('f-tt').value,r=parseInt(document.getElementById('f-tr').value),s=document.getElementById('f-ts').value;
+  if(!n||!r){toast('请填写完整信息','error');return}
+  api('PUT','/tables/'+id,{id:id,number:n,type:t,hourly_rate:r,status:s}).then(function(){hideModal();toast('保存成功');loadTables()}).catch(function(e){toast(e.message,'error')});
+}
+
+function delTable(id){if(!confirm('确定删除该球桌？'))return;api('DELETE','/tables/'+id).then(function(){toast('已删除');loadTables()}).catch(function(e){toast(e.message,'error')})}
+
+function setTableStatus(id,s){api('PUT','/tables/'+id,{status:s}).then(function(){toast('状态已更新');loadTables()}).catch(function(e){toast(e.message,'error')})}
+
+function showAddMember(){
+  showModal('<h3>添加会员</h3><div class="form-group"><label>昵称</label><input id="f-mn" placeholder="会员昵称"></div><div class="form-group"><label>手机号</label><input id="f-mp" placeholder="手机号码"></div><div class="form-group"><label>初始余额(分)</label><input id="f-mb" type="number" min="0" value="0"></div><div class="form-actions"><button class="btn" onclick="hideModal()">取消</button><button class="btn btn-primary" onclick="addMember()">添加</button></div>');
+}
+
+function addMember(){
+  var n=document.getElementById('f-mn').value.trim(),p=document.getElementById('f-mp').value.trim(),b=parseInt(document.getElementById('f-mb').value)||0;
+  if(!n||!p){toast('请填写完整信息','error');return}
+  api('POST','/members',{nick:n,phone:p,balance:b}).then(function(){hideModal();toast('添加成功');loadMembers()}).catch(function(e){toast(e.message,'error')});
+}
+
+function showRecharge(id,nick){
+  showModal('<h3>充值 - '+nick+'</h3><div class="form-group"><label>充值金额(分)</label><input id="f-ra" type="number" min="1" placeholder="如: 10000 即100元"></div><div class="form-actions"><button class="btn" onclick="hideModal()">取消</button><button class="btn btn-success" onclick="recharge('+id+')">充值</button></div>');
+}
+
+function recharge(id){
+  var a=parseInt(document.getElementById('f-ra').value);
+  if(!a||a<=0){toast('请输入有效金额','error');return}
+  api('POST','/members/'+id+'/recharge',{amount:a}).then(function(){hideModal();toast('充值成功');loadMembers()}).catch(function(e){toast(e.message,'error')});
+}
+
+function delMember(id){if(!confirm('确定删除该会员？'))return;api('DELETE','/members/'+id).then(function(){toast('已删除');loadMembers()}).catch(function(e){toast(e.message,'error')})}
+
+function showStartSession(){
+  Promise.all([api('GET','/tables'),api('GET','/members')]).then(function(res){
+    var ts=res[0].filter(function(t){return t.status==='空闲'});
+    var ms=res[1];
+    if(!ts.length){toast('没有空闲的球桌','error');return}
+    if(!ms.length){toast('没有会员，请先添加','error');return}
+    var tOpts=ts.map(function(t){return '<option value="'+t.id+'">'+t.number+' ('+t.type+' '+fmtCents(t.hourly_rate)+'/时)</option>'}).join('');
+    var mOpts=ms.map(function(m){return '<option value="'+m.id+'">'+m.nick+' ('+fmtCents(m.balance)+')</option>'}).join('');
+    showModal('<h3>开 台</h3><div class="form-group"><label>选择球桌</label><select id="f-st">'+tOpts+'</select></div><div class="form-group"><label>选择会员</label><select id="f-sm">'+mOpts+'</select></div><div class="form-actions"><button class="btn" onclick="hideModal()">取消</button><button class="btn btn-primary" onclick="startSession()">确认开台</button></div>');
+  });
+}
+
+function startSession(){
+  var tid=parseInt(document.getElementById('f-st').value),mid=parseInt(document.getElementById('f-sm').value);
+  api('POST','/sessions/start',{table_id:tid,member_id:mid}).then(function(){hideModal();toast('开台成功');refreshAll()}).catch(function(e){toast(e.message,'error')});
+}
+
+function endSession(id){
+  if(!confirm('确认结台？'))return;
+  api('POST','/sessions/'+id+'/end').then(function(s){
+    var fee=s.fee||0;
+    toast('结台成功，费用 '+fmtCents(fee));
+    refreshAll();
+  }).catch(function(e){toast(e.message,'error')});
+}
+
+refreshAll();
+setInterval(function(){
+  loadActive();loadStats();
+},30000);
+</script>
+</body>
+</html>
